@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ABC Poker Lab - Interactive Study Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-suit">♠</span>
+        <div>
+          <h1>ABC Poker Lab</h1>
+          <p class="brand-sub">Stage 1 Micro Cash · 6-Max &amp; Full-Ring · 100bb</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" role="tablist" aria-label="Study Modules">
+        <button class="nav-btn active" data-tab="ranges" role="tab" aria-selected="true">Range Studio</button>
+        <button class="nav-btn" data-tab="math" role="tab" aria-selected="false">Math &amp; Combos</button>
+        <button class="nav-btn" data-tab="scenarios" role="tab" aria-selected="false">Practice Table</button>
+        <button class="nav-btn" data-tab="preflight" role="tab" aria-selected="false">Stats &amp; Leaks</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="playerNameBtn" class="chip-btn" title="Click to set your player name for simulated hands &amp; exports">Player: <strong id="playerNameLabel">Hero</strong></button>
+        <button id="deckToggle" class="chip-btn" title="Toggle 4-color deck">4-Color: ON</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="tos-banner">
+    <strong>Offline Study Only:</strong> Close this app before launching any real-money poker client (most poker sites forbid study charts or tools open during live play).
+  </div>
+
+  <main class="container">
+    <!-- ==================== TAB 1: RANGE STUDIO ==================== -->
+    <section id="tab-ranges" class="tab-panel active">
+      <div class="toolbar">
+        <div class="segmented" id="formatToggle">
+          <button class="seg-btn active" data-format="6max">6-Max</button>
+          <button class="seg-btn" data-format="9max">Full-Ring (9-Max)</button>
+        </div>
+        <div class="segmented" id="rangeModeToggle">
+          <button class="seg-btn active" data-mode="explore">Explore &amp; Memory</button>
+          <button class="seg-btn" data-mode="paint">Paint-to-Memorize</button>
+          <button class="seg-btn" data-mode="flashcard">Flashcard Drill</button>
+        </div>
+      </div>
+
+      <div id="spotSelector" class="spot-strip" aria-label="Chart selector"></div>
+
+      <!-- Explore & Paint Grid Layout -->
+      <div id="rangeMatrixWorkspace" class="range-layout">
+        <div class="card matrix-card">
+          <div class="matrix-header">
+            <div>
+              <h2 id="chartTitle">LJ Open (UTG in 6-Max)</h2>
+              <p id="chartSubtitle" class="muted"></p>
+            </div>
+            <div id="chartStatsPills" class="pill-row"></div>
+          </div>
+
+          <div id="paintToolbar" class="paint-toolbar hidden">
+            <div class="paint-brushes" id="paintBrushes"></div>
+            <div class="paint-actions">
+              <button id="btnClearPaint" class="btn btn-ghost">Clear</button>
+              <button id="btnGradePaint" class="btn btn-primary">Grade My Chart</button>
+              <button id="btnRevealPaint" class="btn btn-ghost">Reveal Answer</button>
+            </div>
+          </div>
+
+          <div id="exploreFilters" class="filter-bar">
+            <span class="filter-label">Highlight:</span>
+            <button class="pill-filter active" data-filter="all">All</button>
+            <button class="pill-filter" data-filter="border">Border Hands (Focus!)</button>
+            <button class="pill-filter" data-filter="pairs">Pairs</button>
+            <button class="pill-filter" data-filter="suited_aces">Suited Aces</button>
+            <button class="pill-filter" data-filter="broadways">Broadways</button>
+            <button class="pill-filter" data-filter="connectors">Suited Conn.</button>
+          </div>
+
+          <div id="matrixGrid" class="matrix-grid" role="grid" aria-label="13 by 13 Poker Hand Range Matrix"></div>
+
+          <div class="legend-row" id="matrixLegend"></div>
+          <div id="paintResultBox" class="grade-box hidden"></div>
+        </div>
+
+        <aside class="side-stack">
+          <div class="card">
+            <div class="card-kicker">10-Second Memory Rule</div>
+            <h3 id="sizingBanner" class="sizing-title"></h3>
+            <ul id="mnemonicList" class="mnemonic-list"></ul>
+          </div>
+
+          <div class="card" id="cellInspectorCard">
+            <div class="card-kicker">Hand Inspector (Hover / Tap Cell)</div>
+            <div id="cellInspector" class="inspector-body">
+              <p class="muted">Hover or tap any hand on the 13×13 matrix to see its combo count, exact action, and memory tip.</p>
+            </div>
+          </div>
+
+          <div class="card tip-card">
+            <div class="card-kicker">How to Read a 13×13 Grid</div>
+            <ul class="compact-list">
+              <li><strong>Diagonal</strong> (<code>AA</code> → <code>22</code>): Pocket pairs (<strong>6 combos</strong> each).</li>
+              <li><strong>Upper-right</strong> (<code>AKs</code>, <code>T9s</code>): Suited hands (<strong>4 combos</strong> each).</li>
+              <li><strong>Lower-left</strong> (<code>AKo</code>, <code>KQo</code>): Offsuit hands (<strong>12 combos</strong> each).</li>
+              <li><strong>Tip:</strong> Switch to <em>Paint-to-Memorize</em> and paint one position twice - you'll lock it in faster than 30 minutes of passive reading.</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Flashcard Drill Layout -->
+      <div id="flashcardWorkspace" class="flashcard-layout hidden">
+        <div class="card flashcard-main">
+          <div class="drill-meta">
+            <div>
+              <span class="badge" id="fcSpotBadge">RFI</span>
+              <span class="muted" id="fcFormatLabel">6-MAX · 100bb</span>
+            </div>
+            <div class="drill-score">
+              <span>Score: <strong id="fcScore">0 / 0</strong></span>
+              <span>Streak: <strong id="fcStreak">0</strong></span>
+              <button id="fcResetScore" class="btn-link">Reset</button>
+            </div>
+          </div>
+
+          <div class="fc-stage">
+            <p class="fc-situation" id="fcSituation">Folded to you in LJ</p>
+            <div class="cards-pair" id="fcCards"></div>
+            <div class="fc-hand-label" id="fcHandLabel">KJo</div>
+            <div class="fc-controls" id="fcButtons"></div>
+            <p class="muted hotkey-hint">Hotkeys: <kbd>R</kbd> Raise · <kbd>3</kbd> 3-Bet · <kbd>4</kbd> 4-Bet · <kbd>C</kbd> Call · <kbd>F</kbd> Fold · <kbd>Space</kbd> Next</p>
+          </div>
+
+          <div id="fcFeedback" class="feedback-box hidden"></div>
+        </div>
+
+        <aside class="side-stack">
+          <div class="card">
+            <div class="card-kicker">Drill Scope</div>
+            <div class="filter-bar vertical" id="fcScopeBtns">
+              <button class="pill-filter active" data-scope="all">All Spots (Mixed)</button>
+              <button class="pill-filter" data-scope="RFI">RFI Opens Only</button>
+              <button class="pill-filter" data-scope="VS_OPEN">Facing Open Only</button>
+              <button class="pill-filter" data-scope="VS_3BET">Facing 3-Bet Only</button>
+              <button class="pill-filter" data-scope="current">Current Chart Only</button>
+            </div>
+            <p class="muted small-note">80% weighted toward borderline hands so you practice real decisions instead of AA &amp; 72o.</p>
+          </div>
+          <div class="card">
+            <div class="card-kicker">Recent Misses</div>
+            <ul id="fcMissesList" class="misses-list">
+              <li class="muted">No misses yet - let's keep it clean!</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: MATH & COMBOS ==================== -->
+    <section id="tab-math" class="tab-panel">
+      <div class="toolbar">
+        <div class="segmented" id="mathSubToggle">
+          <button class="seg-btn active" data-sub="potodds">Pot Odds &amp; Draws</button>
+          <button class="seg-btn" data-sub="combos">Combos &amp; Blockers</button>
+          <button class="seg-btn" data-sub="quiz">Rapid Math Quiz</button>
+        </div>
+      </div>
+
+      <!-- Sub 1: Pot Odds & Draws -->
+      <div id="math-potodds" class="math-sub active">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-kicker">Interactive Calculator</div>
+            <h2>Pot Odds, Bluff Math &amp; MDF</h2>
+            <div class="calc-inputs">
+              <label>
+                <span>Current Pot (bb)</span>
+                <input type="number" id="calcPot" value="10" min="1" max="500" step="0.5" />
+              </label>
+              <label>
+                <span>Bet Size (bb)</span>
+                <input type="number" id="calcBet" value="5" min="0.5" max="500" step="0.5" />
+              </label>
+            </div>
+            <div class="preset-row" id="betPresets">
+              <button class="pill-filter" data-frac="0.25">25%</button>
+              <button class="pill-filter" data-frac="0.333">33%</button>
+              <button class="pill-filter active" data-frac="0.5">50%</button>
+              <button class="pill-filter" data-frac="0.667">66%</button>
+              <button class="pill-filter" data-frac="0.75">75%</button>
+              <button class="pill-filter" data-frac="1">100%</button>
+              <button class="pill-filter" data-frac="1.5">150%</button>
+            </div>
+
+            <div class="metric-grid">
+              <div class="metric-tile accent-green">
+                <div class="metric-label">Required Equity to Call</div>
+                <div class="metric-val" id="resReqEq">25.0%</div>
+                <div class="metric-sub" id="resRatio">Pot Odds 3.0 : 1</div>
+              </div>
+              <div class="metric-tile accent-amber">
+                <div class="metric-label">Bluff Break-Even Fold %</div>
+                <div class="metric-val" id="resBluffFE">33.3%</div>
+                <div class="metric-sub">Bet / (Pot + Bet)</div>
+              </div>
+              <div class="metric-tile accent-blue">
+                <div class="metric-label">MDF (Defend vs Bluff)</div>
+                <div class="metric-val" id="resMdf">66.7%</div>
+                <div class="metric-sub">1 − Bluff Fold %</div>
+              </div>
+            </div>
+            <p class="muted small-note"><strong>Quick Rule:</strong> Facing a <code>1/3</code> bet need <strong>20%</strong> · <code>1/2</code> need <strong>25%</strong> · <code>2/3</code> need <strong>29%</strong> · <code>Pot</code> need <strong>33%</strong>.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-kicker">Memorize These 7 Lines</div>
+            <h2>Pot Odds Cheat Sheet</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Bet Size</th><th>Odds</th><th>Need Eq.</th><th>Bluff FE</th><th>MDF</th></tr>
+                </thead>
+                <tbody id="potOddsTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Rule of 2 &amp; 4 (Flop = Outs × 4 · Turn = Outs × 2)</div>
+          <h2>Common Draws &amp; Set-Mining Math</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Draw</th><th>Example</th><th>Outs</th><th>Turn (×2)</th><th>Flop→River (×4)</th><th>Practical Rule</th></tr>
+              </thead>
+              <tbody id="drawsTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub 2: Combos & Blockers -->
+      <div id="math-combos" class="math-sub">
+        <div class="metric-grid four-up">
+          <div class="metric-tile">
+            <div class="metric-label">Pocket Pair (e.g. AA)</div>
+            <div class="metric-val">6 combos</div>
+            <div class="metric-sub">Drops to <strong>3</strong> if 1 card on board</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-label">Suited Hand (e.g. AKs)</div>
+            <div class="metric-val">4 combos</div>
+            <div class="metric-sub">1 per suit (♠ ♥ ♦ ♣)</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-label">Offsuit Hand (e.g. AKo)</div>
+            <div class="metric-val">12 combos</div>
+            <div class="metric-sub">3× more common than suited!</div>
+          </div>
+          <div class="metric-tile">
+            <div class="metric-label">All Starting Hands</div>
+            <div class="metric-val">1,326</div>
+            <div class="metric-sub">Unpaired total = 16 (4s + 12o)</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Interactive Card-Removal &amp; Blocker Lab</div>
+          <h2>See How the Board &amp; Your Cards Cut Villain's Combos</h2>
+          <div class="preset-row" id="comboPresetBtns"></div>
+
+          <div class="combo-stage">
+            <div class="combo-cards-row">
+              <div>
+                <div class="small-label">Board</div>
+                <div class="cards-row" id="comboBoardCards"></div>
+              </div>
+              <div>
+                <div class="small-label">Hero Hand (Blockers)</div>
+                <div class="cards-row" id="comboHeroCards"></div>
+              </div>
+              <div class="combo-toggle-wrap">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="includeHeroBlockers" checked />
+                  <span>Include Hero's blocker removal</span>
+                </label>
+              </div>
+            </div>
+
+            <p id="comboInsight" class="insight-callout"></p>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Hand Class</th><th>Base Combos</th><th>Remaining Combos</th><th>Removed</th><th>Visual</th></tr>
+                </thead>
+                <tbody id="comboTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub 3: Rapid Math Quiz -->
+      <div id="math-quiz" class="math-sub">
+        <div class="card quiz-card">
+          <div class="drill-meta">
+            <div>
+              <span class="badge" id="mqBadge">POT ODDS</span>
+              <span class="muted">Essential Cash Numbers</span>
+            </div>
+            <div class="drill-score">
+              <span>Score: <strong id="mqScore">0 / 0</strong></span>
+              <span>Streak: <strong id="mqStreak">0</strong></span>
+            </div>
+          </div>
+          <h2 id="mqQuestion" class="quiz-question">Loading question...</h2>
+          <div id="mqOptions" class="quiz-options"></div>
+          <div id="mqFeedback" class="feedback-box hidden"></div>
+          <div class="quiz-footer">
+            <button id="mqNext" class="btn btn-primary hidden">Next Question →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PRACTICE TABLE ==================== -->
+    <section id="tab-scenarios" class="tab-panel">
+      <div class="toolbar">
+        <div class="segmented" id="practiceModeToggle">
+          <button class="seg-btn active" data-pmode="live">Live 6-Max Table (vs Bots)</button>
+          <button class="seg-btn" data-pmode="scripted">Scripted Spots (12)</button>
+        </div>
+        <div id="simTopActions" class="sim-top-actions">
+          <span id="simAutoSaveBadge" class="save-badge hidden">Auto-saving to sim_hands/</span>
+          <button id="btnExportSimHH" class="chip-btn">Export PT4 .txt (<span id="simSavedCount">0</span>)</button>
+          <button id="btnResetSim" class="chip-btn">Reset Session</button>
+        </div>
+      </div>
+
+      <!-- LIVE 6-MAX SIMULATOR -->
+      <div id="liveSimWorkspace">
+        <div class="sim-bar">
+          <div class="filter-bar" id="simDrillFilters" style="margin-bottom:0;">
+            <span class="filter-label">Mode:</span>
+            <button class="pill-filter active" data-drill="ring">Full 6-Max Ring</button>
+            <button class="pill-filter" data-drill="action">Action Hands</button>
+            <button class="pill-filter" data-drill="limpers">Facing Limpers</button>
+            <button class="pill-filter" data-drill="sb">SB Watchlist</button>
+            <button class="pill-filter" data-drill="threebet">3-Bet Spots</button>
+          </div>
+          <div class="drill-score">
+            <span>Hands: <strong id="simHandsCount">0</strong></span>
+            <span>Net: <strong id="simNetBB">0.0 bb</strong></span>
+            <span>Coach Grade: <strong id="simGradePct">-</strong></span>
+          </div>
+        </div>
+
+        <div class="sim-layout">
+          <div class="card sim-table-card">
+            <div class="sim-felt">
+              <div class="sim-row-top">
+                <div class="sim-seat" id="simSeat3"></div>
+                <div class="sim-seat" id="simSeat4"></div>
+                <div class="sim-seat" id="simSeat5"></div>
+              </div>
+
+              <div class="sim-row-mid">
+                <div class="sim-seat" id="simSeat2"></div>
+                <div class="sim-board-area">
+                  <div class="sim-pot-row">
+                    <span class="step-pill" id="simStreetBadge">PREFLOP</span>
+                    <span class="pot-badge">POT: <strong id="simPotDisplay">0.0bb</strong></span>
+                  </div>
+                  <div class="board-cards" id="simBoardCards"></div>
+                  <div id="simResultBanner" class="sim-result-banner hidden"></div>
+                </div>
+                <div class="sim-seat" id="simSeat6"></div>
+              </div>
+
+              <div class="sim-row-bot">
+                <div class="sim-seat hero-sim-seat" id="simSeat1"></div>
+              </div>
+            </div>
+
+            <div class="sim-controls-box">
+              <div id="simHelperStrip" class="sim-helper-strip"></div>
+              <div id="simActionButtons" class="sim-action-buttons"></div>
+              <div id="simNextHandWrap" class="sim-next-wrap hidden">
+                <button id="btnSimNextHand" class="btn btn-primary">Deal Next Hand (Space)</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="side-stack">
+            <div class="card">
+              <div class="card-kicker">Instant ABC Coach Feedback</div>
+              <div id="simCoachFeed" class="coach-feed">
+                <p class="muted">Play a street to receive live ABC coaching, Watchlist checks, and pot-odds feedback.</p>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-kicker">Table Action Log</div>
+              <div id="simActionLog" class="sim-log-box"></div>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- SCRIPTED SCENARIOS -->
+      <div id="scriptedWorkspace" class="hidden">
+        <div class="toolbar">
+          <div class="filter-bar" id="scenarioFilters">
+            <button class="pill-filter active" data-tag="All">All (12)</button>
+            <button class="pill-filter" data-tag="Watchlist">Watchlist Leaks</button>
+            <button class="pill-filter" data-tag="Value">Value &amp; Sizing</button>
+            <button class="pill-filter" data-tag="Math">Draws &amp; Math</button>
+            <button class="pill-filter" data-tag="Full-Ring">Full-Ring</button>
+          </div>
+          <div class="drill-score">
+            <span>Completed: <strong id="scCompleted">0 / 12</strong></span>
+            <span>Optimal Rate: <strong id="scOptimalRate">0%</strong></span>
+          </div>
+        </div>
+
+        <div class="scenario-layout">
+          <aside class="card scenario-list-card">
+            <div class="card-kicker">Zero-Risk 5NL Practice Hands</div>
+            <div id="scenarioList" class="scenario-list"></div>
+          </aside>
+
+          <div class="card table-card">
+            <div class="scenario-header">
+              <div>
+                <span class="badge" id="scTagBadge">Watchlist</span>
+                <span class="muted" id="scFormatBadge">6-Max 5NL</span>
+                <h2 id="scTitle">Scenario Title</h2>
+              </div>
+              <div class="step-pill" id="scStreetPill">PREFLOP</div>
+            </div>
+
+            <div class="poker-felt">
+              <div class="seat-box villain-seat">
+                <div class="seat-pos" id="scVillainPos">BTN</div>
+                <div class="seat-hud" id="scVillainHud">26/21 Regular</div>
+                <div class="seat-style" id="scVillainStyle"></div>
+              </div>
+
+              <div class="felt-center">
+                <div class="pot-badge">POT: <strong id="scPot">4.0bb</strong></div>
+                <div class="board-cards" id="scBoard"></div>
+              </div>
+
+              <div class="seat-box hero-seat">
+                <div class="hero-seat-top">
+                  <span class="seat-pos hero-pos-pill" id="scHeroPos">SB</span>
+                  <span class="seat-stack" id="scHeroStack">100bb ($5.00)</span>
+                </div>
+                <div class="cards-pair small" id="scHeroCards"></div>
+              </div>
+            </div>
+
+            <div class="action-box">
+              <p class="action-log" id="scActionLog"></p>
+              <p class="action-prompt" id="scPrompt"></p>
+              <div class="scenario-options" id="scOptions"></div>
+              <div id="scFeedback" class="feedback-box hidden"></div>
+              <div class="scenario-nav">
+                <button id="scRetryBtn" class="btn btn-ghost hidden">Replay Hand</button>
+                <button id="scNextBtn" class="btn btn-primary hidden">Next Street -></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: STATS & LEAKS (IN-BROWSER TRACKER) ==================== -->
+    <section id="tab-preflight" class="tab-panel">
+      <div class="toolbar">
+        <div>
+          <h2 style="font-size:1.15rem;">My Session Stats &amp; Leak Finder</h2>
+          <p class="muted" style="font-size:0.84rem;">100% private to your browser &amp; PC - no PokerTracker 4 required. Export `.txt` files to back up locally or import past sessions anytime.</p>
+        </div>
+        <div class="sim-top-actions">
+          <button id="btnStatsExport" class="btn btn-primary">Save .txt Backup</button>
+          <label class="btn btn-ghost" style="display:inline-flex;align-items:center;cursor:pointer;">
+            Import .txt File(s)
+            <input type="file" id="statsImportInput" accept=".txt" multiple class="hidden" />
+          </label>
+          <button id="btnStatsClear" class="btn btn-ghost">Clear Hands</button>
+        </div>
+      </div>
+
+      <div id="statsEmptyState" class="card">
+        <div class="card-kicker">No Hands Recorded Yet</div>
+        <h2>Play on the Live 6-Max Table (or Import a .txt Session)</h2>
+        <p class="muted" style="margin-top:6px;">Every hand you play on the <strong>Practice Table</strong> automatically records right here in your browser (stored privately on your device). You can also click <strong>Import .txt File(s)</strong> above to analyze saved PokerStars-format `.txt` hand histories.</p>
+      </div>
+
+      <div id="statsDashboard" class="hidden">
+        <div class="metric-grid four-up" id="statsHeadlineGrid"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-kicker">Core Stage-1 Stats (Color-Coded vs Target)</div>
+            <h2>Preflop &amp; Postflop Profile</h2>
+            <div id="statsCoreGrid" class="stats-core-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-kicker">Automated Leak Diagnostics</div>
+            <h2>What to Improve Next</h2>
+            <div id="statsLeaksList" class="leaks-stack"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Winrate &amp; Frequency by Seat</div>
+          <h2>Positional Breakdown</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Seat</th><th>Hands</th><th>bb/100</th><th>Net bb</th><th>VPIP</th><th>PFR</th><th>RFI</th></tr>
+              </thead>
+              <tbody id="statsPosTbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Hand Review (Click Any Row to Inspect)</div>
+          <h2>Top 10 Biggest Losing Pots</h2>
+          <div class="table-wrap">
+            <table class="data-table clickable-rows">
+              <thead>
+                <tr><th>Hand #</th><th>Seat</th><th>Cards</th><th>Board</th><th>Result</th></tr>
+              </thead>
+              <tbody id="statsLosersTbody"></tbody>
+            </table>
+          </div>
+          <div id="statsHandViewer" class="hand-viewer hidden">
+            <div class="hand-viewer-head">
+              <strong id="statsHandViewerTitle">Hand History</strong>
+              <button id="btnCloseHandViewer" class="chip-btn">Close</button>
+            </div>
+            <pre id="statsHandViewerPre"></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col" style="margin-top:14px;">
+        <div class="card">
+          <div class="card-kicker">Core Micro Cash Discipline</div>
+          <h2>3 Rules Before Playing Real Money</h2>
+          <ol class="watchlist-ol">
+            <li>
+              <strong>Stop Autopilot Flop C-Betting</strong> (target <code>58-68%</code>).
+              <p class="muted">C-bet small (33%) heads-up on dry high boards; check back missed hands on low/connected flops (<code>876</code>, <code>975</code>) and in 3+ way pots.</p>
+            </li>
+            <li>
+              <strong>Respect Micro 3-Bets &amp; Turn/River Raises</strong> (target <code>WTSD 25-29%</code>, <code>Fold to 3-Bet 50-60%</code>).
+              <p class="muted">Fold dominated offsuit hands OOP vs 3-bets and fold one-pair hands to passive micro turn/river raises.</p>
+            </li>
+            <li>
+              <strong>Zero Small Blind Flatting &amp; Zero Open-Limping</strong> (target <code>Limp &lt; 2%</code>).
+              <p class="muted">Play strict <strong>3-bet or fold</strong> from the SB vs opens, and raise-or-fold preflop to beat high micro rake.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <div class="card-kicker">Stage 1 Cash Targets (2NL - 10NL)</div>
+          <h2>Essential Stat Benchmarks &amp; SPR Guide</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Stat</th><th>6-Max Target</th><th>Full-Ring Target</th><th>Why It Matters</th></tr>
+              </thead>
+              <tbody id="benchmarksTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="sim_engine.js"></script>
+  <script src="stats_engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
