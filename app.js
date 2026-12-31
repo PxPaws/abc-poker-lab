@@ -29,6 +29,7 @@
         STORAGE_KEY,
         JSON.stringify({
           playerName: state.playerName,
+          onboarded: state.onboarded,
           fourColor: state.fourColor,
           fcCorrect: state.fcCorrect,
           fcTotal: state.fcTotal,
@@ -50,6 +51,7 @@
   const state = {
     tab: "ranges",
     playerName: saved.playerName || "Hero",
+    onboarded: Boolean(saved.onboarded || saved.playerName),
     fourColor: saved.fourColor !== false,
     format: "6max",
     rangeMode: "explore", // explore | paint | flashcard
@@ -199,21 +201,50 @@
     });
   });
 
-  // --- Player Name Profile ---
+  // --- Player Name Profile & First-Visit Welcome Modal ---
   function applyPlayerName() {
     $("playerNameLabel").textContent = state.playerName;
   }
 
-  $("playerNameBtn").addEventListener("click", () => {
-    const entered = prompt("Enter your Player Name (used on the Practice Table and .txt hand exports):", state.playerName);
-    if (entered === null) return;
-    const clean = entered.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || "Hero";
+  function setPlayerNameClean(rawName) {
+    const clean = String(rawName || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || "Hero";
     state.playerName = clean;
+    state.onboarded = true;
     simTable.setHeroName(clean);
     applyPlayerName();
     saveState();
     renderLiveSim();
-    renderStatsDashboard();
+    if (simAutoSaveEnabled) pullServerHandsAndMerge();
+    else renderStatsDashboard();
+  }
+
+  function maybeShowWelcome(suggestedName) {
+    if (state.onboarded) return;
+    if (suggestedName) $("welcomeNameInput").value = suggestedName;
+    $("welcomeModal").classList.remove("hidden");
+  }
+
+  $("welcomeSaveBtn").addEventListener("click", () => {
+    $("welcomeModal").classList.add("hidden");
+    setPlayerNameClean($("welcomeNameInput").value);
+  });
+
+  $("welcomeSkipBtn").addEventListener("click", () => {
+    $("welcomeModal").classList.add("hidden");
+    setPlayerNameClean("Hero");
+  });
+
+  $("welcomeNameInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      $("welcomeModal").classList.add("hidden");
+      setPlayerNameClean($("welcomeNameInput").value);
+    }
+  });
+
+  $("playerNameBtn").addEventListener("click", () => {
+    const entered = prompt("Enter your Player Name (used on the Practice Table and .txt hand exports):", state.playerName);
+    if (entered === null) return;
+    setPlayerNameClean(entered);
   });
 
   // ==================== TAB 1: RANGE STUDIO ====================
@@ -886,23 +917,50 @@
     /* ignore */
   }
 
-  // Detect optional local auto-save server (tools/start_trainer.py) and sync any offline hands
+  // Detect optional local auto-save server (tools/start_trainer.py) and run 2-way sync (PC <-> Phone)
+  function pullServerHandsAndMerge() {
+    if (!simAutoSaveEnabled) return;
+    fetch(`/api/load-hands?player=${encodeURIComponent(state.playerName)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !d.ok || !Array.isArray(d.hands)) return;
+        const existingParsed = STATS.parseHandTexts(simTable.historyHH);
+        const seen = new Set(existingParsed.map((h) => h.handId));
+        const serverParsed = STATS.parseHandTexts(d.hands);
+        let merged = 0;
+        for (const h of serverParsed) {
+          if (seen.has(h.handId)) continue;
+          seen.add(h.handId);
+          simTable.historyHH.push(h.rawText);
+          merged++;
+        }
+        if (merged > 0) {
+          saveSimHistoryLocal();
+        }
+        const totalAll = seen.size;
+        $("simSavedCount").textContent = String(totalAll);
+        const badge = $("simAutoSaveBadge");
+        badge.classList.remove("hidden");
+        badge.textContent = `2-Way Synced (${totalAll} hands)`;
+        renderStatsDashboard();
+      })
+      .catch(() => {});
+  }
+
   function syncLocalHandsToServer() {
-    if (!simAutoSaveEnabled || !simTable.historyHH.length) return;
+    if (!simAutoSaveEnabled) return;
+    if (!simTable.historyHH.length) {
+      pullServerHandsAndMerge();
+      return;
+    }
     fetch("/api/sync-hands", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ player: state.playerName, hands: simTable.historyHH }),
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && d.ok) {
-          const badge = $("simAutoSaveBadge");
-          badge.classList.remove("hidden");
-          badge.textContent = d.added > 0
-            ? `Synced +${d.added} to sim_hands/ (${d.total_disk} total)`
-            : `Auto-saving to sim_hands/ (${d.total_disk} total)`;
-        }
+      .then(() => {
+        pullServerHandsAndMerge();
       })
       .catch(() => {});
   }
@@ -915,11 +973,20 @@
           simAutoSaveEnabled = true;
           const badge = $("simAutoSaveBadge");
           badge.classList.remove("hidden");
-          badge.textContent = `Auto-saving to sim_hands/ (${d.disk_hands ?? 0} total)`;
+          badge.textContent = `Syncing with sim_hands/ (${d.disk_hands ?? 0} total)`;
+          if (!state.onboarded && d.default_player) {
+            maybeShowWelcome(d.default_player);
+          }
           syncLocalHandsToServer();
+        } else {
+          maybeShowWelcome();
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        maybeShowWelcome();
+      });
+  } else {
+    maybeShowWelcome();
   }
 
   function saveSimHistoryLocal() {

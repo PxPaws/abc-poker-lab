@@ -679,6 +679,25 @@
     </section>
   </main>
 
+  <!-- First-Visit Player Name Modal -->
+  <div id="welcomeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+    <div class="modal-card">
+      <div class="card-kicker">Welcome to ABC Poker Lab</div>
+      <h2 id="welcomeTitle">Choose Your Player Name</h2>
+      <p class="muted" style="margin:8px 0 12px;font-size:0.88rem;">
+        No account or login needed - all drill progress and simulated hand histories are saved privately in <strong>your own browser</strong> (and you can export `.txt` backups anytime under <strong>Stats &amp; Leaks</strong>).
+      </p>
+      <label class="modal-label">
+        <span>Screen Name (used on Practice Table &amp; exports)</span>
+        <input type="text" id="welcomeNameInput" value="Hero" maxlength="20" placeholder="e.g. Alex or Hero" />
+      </label>
+      <div class="modal-actions">
+        <button id="welcomeSkipBtn" class="btn btn-ghost" type="button">Use "Hero"</button>
+        <button id="welcomeSaveBtn" class="btn btn-primary" type="button">Start Studying</button>
+      </div>
+    </div>
+  </div>
+
   <script src="data.js"></script>
   <script src="hand_reading.js"></script>
   <script src="sim_engine.js"></script>
