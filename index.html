@@ -335,7 +335,8 @@
     <section id="tab-scenarios" class="tab-panel">
       <div class="toolbar">
         <div class="segmented" id="practiceModeToggle">
-          <button class="seg-btn active" data-pmode="live">Live 6-Max Table (vs Bots)</button>
+          <button class="seg-btn active" data-pmode="live">Live 6-Max Table</button>
+          <button class="seg-btn" data-pmode="reading">Hand Reading Lab</button>
           <button class="seg-btn" data-pmode="scripted">Scripted Spots (12)</button>
         </div>
         <div id="simTopActions" class="sim-top-actions">
@@ -407,11 +408,96 @@
               </div>
             </div>
 
+            <div class="card" id="simVillainReadCard">
+              <div class="vr-header">
+                <div class="card-kicker" style="margin-bottom:0;">Read Villain's Range</div>
+                <span class="muted" style="font-size:0.74rem;" id="vrScoreLabel">Reads: 0/0</span>
+              </div>
+              <div id="vrTargetInfo" class="vr-target-info"></div>
+              <div id="vrGuessButtons" class="vr-guess-grid">
+                <button class="pill-filter" data-vr="value">Value-Heavy</button>
+                <button class="pill-filter" data-vr="polar">Polar (Val+Bluff)</button>
+                <button class="pill-filter" data-vr="capped">Capped / Med</button>
+                <button class="pill-filter" data-vr="wide">Wide / Splashy</button>
+              </div>
+              <div id="vrRevealBox" class="vr-reveal-box hidden"></div>
+            </div>
+
             <div class="card">
               <div class="card-kicker">Table Action Log</div>
               <div id="simActionLog" class="sim-log-box"></div>
             </div>
           </aside>
+        </div>
+      </div>
+
+      <!-- HAND READING LAB (13x13 RANGE FUNNEL) -->
+      <div id="handReadingWorkspace" class="hidden">
+        <div class="toolbar">
+          <div>
+            <h2 style="font-size:1.1rem;">Range Funnel Lab - Put Villain on a Range</h2>
+            <p class="muted" style="font-size:0.83rem;">Narrow villain's 13x13 range street by street based on HUD archetype, board texture, and bet sizing.</p>
+          </div>
+          <div class="drill-score">
+            <span>Lessons Mastered: <strong id="hrCompleted">0 / 8</strong></span>
+          </div>
+        </div>
+
+        <div class="hr-layout">
+          <aside class="card scenario-list-card">
+            <div class="card-kicker">Range Funnel Lessons</div>
+            <div id="hrLessonList" class="scenario-list"></div>
+          </aside>
+
+          <div class="card">
+            <div class="scenario-header">
+              <div>
+                <span class="badge" id="hrTagBadge">Value-Heavy</span>
+                <span class="muted" id="hrVillainLabel">CallStation48 (48/9)</span>
+                <h2 id="hrTitle">Lesson Title</h2>
+              </div>
+              <div class="step-pill" id="hrStagePill">PREFLOP (1/3)</div>
+            </div>
+
+            <p id="hrConcept" class="insight-callout"></p>
+
+            <div class="hr-top-grid">
+              <div class="hr-situation-panel">
+                <div class="hr-cards-strip">
+                  <div>
+                    <div class="small-label">Hero (<span id="hrHeroPos">BTN</span>)</div>
+                    <div class="cards-row" id="hrHeroCards"></div>
+                  </div>
+                  <div>
+                    <div class="small-label">Board · Pot <strong id="hrPot">5.5bb</strong></div>
+                    <div class="cards-row" id="hrBoardCards"></div>
+                  </div>
+                </div>
+                <div id="hrBetInfo" class="hr-bet-pill hidden"></div>
+                <p id="hrActionText" class="action-log" style="margin-top:10px;"></p>
+                <p id="hrPrompt" class="action-prompt"></p>
+                <div id="hrOptions" class="hr-options"></div>
+                <div id="hrFeedback" class="feedback-box hidden"></div>
+                <div class="scenario-nav">
+                  <button id="hrNextBtn" class="btn btn-primary hidden">Next Street -></button>
+                </div>
+              </div>
+
+              <div class="hr-matrix-panel">
+                <div class="card-kicker">Villain's Narrowed 13x13 Range</div>
+                <div id="hrComboMeter" class="hr-combo-meter"></div>
+                <div id="hrRatioBar" class="hr-ratio-bar"></div>
+                <div id="hrMatrixGrid" class="matrix-grid hr-matrix-grid"></div>
+                <div class="legend-row" style="margin-top:8px;">
+                  <span class="legend-item"><span class="legend-dot" style="background:#e11d48"></span>Value / Strong</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#0284c7"></span>Medium / Showdown</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#d97706"></span>Draws / Bluffs</span>
+                  <span class="legend-item"><span class="legend-dot" style="background:#1e293b"></span>Eliminated</span>
+                </div>
+                <p id="hrTakeaway" class="muted small-note hidden"></p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -594,6 +680,7 @@
   </main>
 
   <script src="data.js"></script>
+  <script src="hand_reading.js"></script>
   <script src="sim_engine.js"></script>
   <script src="stats_engine.js"></script>
   <script src="app.js"></script>

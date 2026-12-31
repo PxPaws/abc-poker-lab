@@ -1434,12 +1434,146 @@ body.four-color .suit-c { color: #15803d; }
   white-space: pre-wrap;
 }
 
+/* Villain Range Read Panel (Live 6-Max) */
+.vr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.vr-target-info {
+  font-size: 0.82rem;
+  color: #cbd5e1;
+  margin-bottom: 8px;
+}
+
+.vr-guess-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vr-reveal-box {
+  margin-top: 9px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: grid;
+  gap: 4px;
+}
+
+.vr-reveal-box.good { border-color: #22c55e; background: rgba(22, 163, 74, 0.13); }
+.vr-reveal-box.warn { border-color: #f59e0b; background: rgba(217, 119, 6, 0.14); }
+
+/* Hand Reading Lab (13x13 Range Funnel) */
+.hr-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.hr-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 10px;
+}
+
+.hr-cards-strip {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  background: rgba(13, 59, 43, 0.45);
+  border: 1px solid var(--felt-edge);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.hr-bet-pill {
+  margin-top: 8px;
+  display: inline-block;
+  background: rgba(217, 119, 6, 0.16);
+  border: 1px solid #f59e0b;
+  color: #fde68a;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 8px;
+}
+
+.hr-options {
+  display: grid;
+  gap: 8px;
+}
+
+.hr-opt-btn {
+  text-align: left;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 42px;
+}
+
+.hr-opt-btn:hover:not(:disabled) { border-color: #38bdf8; }
+.hr-opt-btn.correct { background: rgba(22, 163, 74, 0.22); border-color: #22c55e; }
+.hr-opt-btn.wrong { background: rgba(225, 29, 72, 0.2); border-color: #f43f5e; }
+
+.hr-combo-meter {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+}
+
+.hr-ratio-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #1e293b;
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 10px;
+}
+
+.hr-bar-val { background: #e11d48; height: 100%; }
+.hr-bar-med { background: #0284c7; height: 100%; }
+.hr-bar-blf { background: #d97706; height: 100%; }
+
+.hr-matrix-grid {
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.hr-matrix-grid .m-cell {
+  font-size: clamp(0.48rem, 0.85vw, 0.68rem);
+  cursor: default;
+}
+
+.hr-matrix-grid .m-cell.hr-masked {
+  background: #111920 !important;
+  color: #334155 !important;
+  border-color: rgba(255, 255, 255, 0.04) !important;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .range-layout,
   .flashcard-layout,
   .scenario-layout,
   .sim-layout,
+  .hr-layout,
+  .hr-top-grid,
   .two-col {
     grid-template-columns: 1fr;
   }

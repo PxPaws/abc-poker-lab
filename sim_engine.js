@@ -1428,6 +1428,130 @@ window.POKER_SIM = (function () {
     table.historyHH.push(hand.rawHH);
   }
 
+  // --- Dynamic Live Villain Range Estimator (for "Read Villain" panel on Live 6-Max Table) ---
+  function estimateVillainRange(hand) {
+    if (!hand) return null;
+    const hero = hand.players.find((p) => p.isHero);
+    const activeVillains = hand.players.filter((p) => !p.isHero && !p.folded);
+    if (!activeVillains.length) return null;
+
+    // Pick the primary villain: last aggressor on current street, or last preflop raiser, or highest bettor
+    let v =
+      activeVillains.find((p) => p.name === hand.lastStreetAggressor) ||
+      activeVillains.find((p) => p.name === hand.lastPreflopRaiser) ||
+      [...activeVillains].sort((a, b) => b.streetBet - a.streetBet || b.invested - a.invested)[0];
+    if (!v) return null;
+
+    const toCall = r2(Math.max(0, hand.currentBet - hero.streetBet));
+    const pot = hand.pot;
+    const reqEq = toCall > 0 ? Math.round((100 * toCall) / (pot + toCall)) : 0;
+
+    // Determine range shape: "value" | "polar" | "capped" | "wide"
+    let shape = "wide";
+    let rangePct = `${Math.round(v.vpip * 100)}%`;
+    let bluffPct = Math.round(v.bluffFreq * 100);
+    let summary = "";
+    let holdings = "";
+    let plan = "";
+
+    if (hand.street === "PREFLOP") {
+      if (hand.preflopRaises >= 2 && hand.lastPreflopRaiser === v.name) {
+        shape = "value";
+        rangePct = v.passive ? "2-4%" : "6-10%";
+        bluffPct = v.passive ? 5 : 22;
+        summary = `${v.name} (${v.hud}) 3-bet/4-bet preflop - strongly weighted to premium value.`;
+        holdings = v.passive ? "QQ+, AK (almost zero bluffs)" : "JJ+, AQs+, AK, occasional A5s/suited blockers";
+        plan = v.passive ? "Fold dominated hands (A8s, AQo OOP); continue only with premiums." : "4-bet QQ+/AK; defend tighter OOP, wider IP.";
+      } else if (hand.preflopRaises === 1 && hand.lastPreflopRaiser === v.name) {
+        if (v.pfr <= 0.12) {
+          shape = "value";
+          rangePct = "8-12%";
+          bluffPct = 8;
+          summary = `${v.name} (${v.hud}) rarely raises preflop - opening range is tight and strong.`;
+          holdings = "77+, ATs+, KTs+, QTs+, JTs, AJo+, KQo";
+          plan = "Respect this open! Avoid light 3-bets with weak offsuit hands (AJo, K9s, ATo).";
+        } else {
+          shape = "wide";
+          rangePct = `${Math.round(v.pfr * 125)}%`;
+          bluffPct = 28;
+          summary = `${v.name} (${v.hud}) opened from ${v.pos} with a standard-to-wide raising range.`;
+          holdings = "Pairs, suited aces/broadways, suited connectors, offsuit broadways";
+          plan = "Use your Stage 1 vs-Open chart; 3-bet premiums & punish wide late opens.";
+        }
+      } else if (hand.preflopLimps > 0 && v.invested > 0) {
+        shape = "capped";
+        rangePct = `${Math.round(v.vpip * 90)}%`;
+        bluffPct = 10;
+        summary = `${v.name} (${v.hud}) limped preflop - wide and CAPPED (almost never QQ+/AK).`;
+        holdings = "Small/mid pairs, suited junk, weak offsuit Ax/Kx, connectors";
+        plan = "Iso-raise strong hands (3bb + 1bb/limper) to play heads-up in position.";
+      } else {
+        shape = "wide";
+        rangePct = `${Math.round(v.vpip * 100)}%`;
+        bluffPct = Math.round(v.bluffFreq * 100);
+        summary = `${v.name} (${v.hud}, ${v.tag}) is in the blinds/waiting to act.`;
+        holdings = v.passive ? "Calls wide preflop, rarely 3-bets" : "Active reg/rec who defends and 3-bets";
+        plan = "Stick to standard positional open sizing (2.5bb; 3bb from SB).";
+      }
+    } else {
+      // Postflop
+      const bSuits = {};
+      for (const c of hand.board) bSuits[c[1]] = (bSuits[c[1]] || 0) + 1;
+      const maxSuit = Math.max(...Object.values(bSuits));
+      const bVals = hand.board.map((c) => RANK_VAL[c[0]]);
+      const bPaired = new Set(bVals).size < bVals.length;
+      const wet = maxSuit >= 2;
+
+      if (hand.streetRaises >= 2 && hand.lastStreetAggressor === v.name) {
+        shape = v.passive ? "value" : "polar";
+        rangePct = v.passive ? "Top 5-8%" : "Top 12-18%";
+        bluffPct = v.passive ? 8 : 30;
+        summary = v.passive
+          ? `${v.name} (${v.hud}, passive) RAISED on the ${hand.street.toLowerCase()} - alarm bells!`
+          : `${v.name} (${v.hud}, active) raised ${hand.street.toLowerCase()} - polarized between big hands and strong draws.`;
+        holdings = v.passive ? "Two Pair, Sets, Straights/Flushes (almost zero bluffs)" : "Sets, Two Pair, Overpairs + Combo/Flush draws";
+        plan = v.passive ? "Fold one-pair hands cleanly! Only continue with Two Pair+ or monster draws." : "Evaluate pot odds and blockers; don't over-fold TPTK on wet flops, tighten up on rivers.";
+      } else if (toCall > 0 && hand.lastStreetAggressor === v.name) {
+        if (v.passive && (hand.street === "TURN" || hand.street === "RIVER")) {
+          shape = "value";
+          rangePct = "Top 12-20%";
+          bluffPct = bPaired ? 8 : 14;
+          summary = `${v.name} (${v.hud}, passive) is betting the ${hand.street.toLowerCase()}${bPaired ? " on a paired board" : ""}.`;
+          holdings = bPaired ? "Trips, Two Pair, strong Top Pair" : "Top Pair+, Two Pair, Sets (very few pure bluffs)";
+          plan = `You need ${reqEq}% equity vs ~${bluffPct}% estimated bluffs - fold weak pairs, call/raise strong value.`;
+        } else {
+          shape = "polar";
+          rangePct = hand.street === "FLOP" ? "35-55%" : "18-30%";
+          bluffPct = Math.min(48, Math.round(v.bluffFreq * 115 + (wet ? 10 : 0)));
+          summary = `${v.name} (${v.hud}) bet ${hand.street.toLowerCase()} - mix of value hands and ${wet ? "draws/semi-bluffs" : "bluffs/c-bets"}.`;
+          holdings = wet ? "Top Pair+, Two Pair/Sets + Flush/Straight draws & air" : "Top Pair+, Overpairs + C-bet bluffs/overcards";
+          plan = `Compare pot odds (${reqEq}% needed) against ~${bluffPct}% bluffs - continue with good pairs and profitable draws.`;
+        }
+      } else {
+        shape = "capped";
+        rangePct = "Medium / Weak 30-50%";
+        bluffPct = 15;
+        summary = `${v.name} (${v.hud}) checked/called passively - range looks CAPPED (weak-to-medium strength).`;
+        holdings = "Middle/bottom pairs, weak top pairs, missed floats, passive draws";
+        plan = v.passive ? "Value-bet TPGK+ aggressively (60-75% pot); do NOT bluff air into calling stations." : "Value-bet thin with strong pairs; check back medium showdown value.";
+      }
+    }
+
+    return {
+      villainName: v.name,
+      villainPos: v.pos,
+      villainHud: v.hud,
+      villainTag: v.tag,
+      shape, // value | polar | capped | wide
+      rangePct,
+      bluffPct,
+      reqEq,
+      summary,
+      holdings,
+      plan,
+    };
+  }
+
   return {
     SB,
     BB,
@@ -1439,5 +1563,6 @@ window.POKER_SIM = (function () {
     cardsToHandClass,
     evaluateBest,
     analyzePostflop,
+    estimateVillainRange,
   };
 })();

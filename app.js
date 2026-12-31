@@ -1,6 +1,7 @@
 // ABC Poker Lab - Interactive UI Engine
 (function () {
   const D = window.POKER_DATA;
+  const HR = window.POKER_HAND_READING;
   const STATS = window.POKER_STATS;
   const STORAGE_KEY = "abc_poker_lab_state_v1";
 
@@ -36,6 +37,7 @@
           mqTotal: state.mqTotal,
           mqStreak: state.mqStreak,
           scResults: state.scResults,
+          hrDone: state.hrDone,
         })
       );
     } catch {
@@ -76,8 +78,16 @@
     mqTotal: saved.mqTotal || 0,
     mqStreak: saved.mqStreak || 0,
 
-    // Scenarios & Live Sim
-    practiceMode: "live", // live | scripted
+    // Scenarios, Hand Reading & Live Sim
+    practiceMode: "live", // live | reading | scripted
+    hrLessonId: HR && HR.LESSONS.length ? HR.LESSONS[0].id : null,
+    hrStageIdx: 0,
+    hrAnswered: false,
+    hrDone: saved.hrDone || {},
+    vrCorrect: 0,
+    vrTotal: 0,
+    vrGuessKey: null,
+    vrLastGuess: null,
     scFilter: "All",
     scId: D.SCENARIOS[0].id,
     scStepIdx: 0,
@@ -948,9 +958,12 @@
       state.practiceMode = btn.dataset.pmode;
       $("practiceModeToggle").querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
       const isLive = state.practiceMode === "live";
+      const isReading = state.practiceMode === "reading";
       $("liveSimWorkspace").classList.toggle("hidden", !isLive);
       $("simTopActions").classList.toggle("hidden", !isLive);
-      $("scriptedWorkspace").classList.toggle("hidden", isLive);
+      $("handReadingWorkspace").classList.toggle("hidden", !isReading);
+      $("scriptedWorkspace").classList.toggle("hidden", state.practiceMode !== "scripted");
+      if (isReading) renderHandReading();
     });
   });
 
@@ -1202,7 +1215,229 @@
       .map((ln) => `<div>${ln}</div>`)
       .join("");
     $("simActionLog").scrollTop = $("simActionLog").scrollHeight;
+
+    // Live Villain Range Read Panel
+    renderVillainReadPanel(hand);
   }
+
+  const VR_LABELS = {
+    value: "Value-Heavy",
+    polar: "Polar (Val+Bluff)",
+    capped: "Capped / Medium",
+    wide: "Wide / Splashy",
+  };
+
+  function renderVillainReadPanel(hand) {
+    const est = SIM.estimateVillainRange(hand);
+    const key = est ? `${hand.handId}_${hand.street}_${est.villainName}_${est.shape}` : null;
+    if (key !== state.vrGuessKey) {
+      state.vrGuessKey = key;
+      state.vrLastGuess = null;
+    }
+
+    $("vrScoreLabel").textContent = `Reads: ${state.vrCorrect}/${state.vrTotal}`;
+
+    if (!est) {
+      $("vrTargetInfo").innerHTML = `<span class="muted">Waiting for an active villain in the pot...</span>`;
+      $("vrGuessButtons").classList.add("hidden");
+      $("vrRevealBox").classList.add("hidden");
+      return;
+    }
+
+    $("vrTargetInfo").innerHTML = `<strong>${est.villainName}</strong> (${est.villainPos} · ${est.villainHud} ${est.villainTag}) - guess their range shape right now:`;
+    $("vrGuessButtons").classList.remove("hidden");
+
+    const btns = $("vrGuessButtons").querySelectorAll("button");
+    btns.forEach((b) => {
+      b.disabled = Boolean(state.vrLastGuess);
+      b.classList.toggle("active", state.vrLastGuess === b.dataset.vr);
+    });
+
+    const box = $("vrRevealBox");
+    if (!state.vrLastGuess && !hand.finished) {
+      box.classList.add("hidden");
+    } else {
+      const ok = state.vrLastGuess === est.shape;
+      box.className = `vr-reveal-box ${state.vrLastGuess ? (ok ? "good" : "warn") : ""}`;
+      const header = state.vrLastGuess
+        ? `<strong>${ok ? "Spot On!" : "Close / Adjust:"}</strong> Read is <strong>${VR_LABELS[est.shape]}</strong>`
+        : `<strong>Range Read: ${VR_LABELS[est.shape]}</strong>`;
+      box.innerHTML = `
+        <div>${header} · Width: <strong>${est.rangePct}</strong> · Est. Bluffs: <strong>~${est.bluffPct}%</strong></div>
+        <div>${est.summary}</div>
+        <div><strong>Likely Holdings:</strong> ${est.holdings}</div>
+        <div class="muted"><strong>Plan:</strong> ${est.plan}</div>
+      `;
+    }
+  }
+
+  $("vrGuessButtons").querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const hand = simTable.hand;
+      const est = SIM.estimateVillainRange(hand);
+      if (!est || state.vrLastGuess) return;
+      state.vrLastGuess = btn.dataset.vr;
+      state.vrTotal++;
+      if (state.vrLastGuess === est.shape) state.vrCorrect++;
+      renderVillainReadPanel(hand);
+    });
+  });
+
+  // ==================== HAND READING LAB (13x13 RANGE FUNNEL) ====================
+  function renderHandReading() {
+    if (!HR || !HR.LESSONS.length) return;
+    const lessons = HR.LESSONS;
+    const doneCount = Object.keys(state.hrDone).length;
+    $("hrCompleted").textContent = `${doneCount} / ${lessons.length}`;
+
+    let lesson = lessons.find((l) => l.id === state.hrLessonId) || lessons[0];
+    state.hrLessonId = lesson.id;
+    const stage = lesson.stages[state.hrStageIdx] || lesson.stages[0];
+
+    $("hrLessonList").innerHTML = lessons
+      .map((l) => {
+        const done = state.hrDone[l.id] ? `<span class="sc-done-dot">★ Done</span>` : "";
+        return `<button class="sc-item ${l.id === lesson.id ? "active" : ""}" data-hr="${l.id}">
+          <div class="sc-item-top"><span>${l.tag} · ${l.stages.length} street${l.stages.length > 1 ? "s" : ""}</span>${done}</div>
+          <div class="sc-item-title">${l.title}</div>
+        </button>`;
+      })
+      .join("");
+
+    $("hrLessonList").querySelectorAll(".sc-item").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.hrLessonId = b.dataset.hr;
+        state.hrStageIdx = 0;
+        state.hrAnswered = false;
+        renderHandReading();
+      });
+    });
+
+    $("hrTagBadge").textContent = lesson.tag;
+    $("hrVillainLabel").textContent = lesson.villain;
+    $("hrTitle").textContent = lesson.title;
+    $("hrStagePill").textContent = `${stage.street} (${state.hrStageIdx + 1}/${lesson.stages.length})`;
+    $("hrConcept").textContent = lesson.concept;
+
+    $("hrHeroPos").textContent = lesson.heroPos;
+    $("hrHeroCards").innerHTML = lesson.heroCards.map((c) => cardEl(c, "sm")).join("");
+    $("hrPot").textContent = stage.pot;
+    $("hrBoardCards").innerHTML = stage.board.length
+      ? stage.board.map((c) => cardEl(c, "sm")).join("")
+      : `<span class="muted" style="font-size:0.82rem;">Preflop</span>`;
+
+    const betPill = $("hrBetInfo");
+    if (stage.betInfo) {
+      betPill.textContent = stage.betInfo;
+      betPill.classList.remove("hidden");
+    } else {
+      betPill.classList.add("hidden");
+    }
+
+    $("hrActionText").textContent = stage.actionText;
+    $("hrPrompt").textContent = stage.prompt;
+    $("hrFeedback").classList.add("hidden");
+    $("hrNextBtn").classList.add("hidden");
+    $("hrTakeaway").classList.add("hidden");
+
+    $("hrOptions").innerHTML = stage.options
+      .map((o) => `<button class="hr-opt-btn" data-hr-opt="${o.id}">${o.label}</button>`)
+      .join("");
+
+    // Render 13x13 Funnel Matrix (masked until answered so user thinks first!)
+    renderHrMatrix(stage, state.hrAnswered);
+
+    $("hrOptions").querySelectorAll(".hr-opt-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (state.hrAnswered) return;
+        state.hrAnswered = true;
+        const chosen = stage.options.find((o) => o.id === btn.dataset.hrOpt);
+        $("hrOptions").querySelectorAll(".hr-opt-btn").forEach((b) => {
+          b.disabled = true;
+          const opt = stage.options.find((o) => o.id === b.dataset.hrOpt);
+          if (opt.correct) b.classList.add("correct");
+          else if (b === btn && !opt.correct) b.classList.add("wrong");
+        });
+
+        const fb = $("hrFeedback");
+        fb.className = `feedback-box ${chosen.correct ? "ok" : "bad"}`;
+        fb.innerHTML = `<strong>${chosen.correct ? "Sharp Range Read!" : "Adjust Your Funnel:"}</strong> ${chosen.fb}`;
+
+        renderHrMatrix(stage, true);
+        $("hrTakeaway").textContent = stage.takeaway;
+        $("hrTakeaway").classList.remove("hidden");
+
+        const hasNext = state.hrStageIdx < lesson.stages.length - 1;
+        if (!hasNext) {
+          state.hrDone[lesson.id] = true;
+          saveState();
+          $("hrCompleted").textContent = `${Object.keys(state.hrDone).length} / ${lessons.length}`;
+        }
+        $("hrNextBtn").textContent = hasNext ? "Narrow Next Street ->" : "Next Lesson ->";
+        $("hrNextBtn").classList.remove("hidden");
+      });
+    });
+  }
+
+  function renderHrMatrix(stage, revealed) {
+    const c = stage.combos;
+    const tot = Math.max(1, c.total);
+    const vPct = Math.round((100 * c.value) / tot);
+    const mPct = Math.round((100 * c.medium) / tot);
+    const bPct = Math.max(0, 100 - vPct - mPct);
+
+    if (!revealed) {
+      $("hrComboMeter").innerHTML = `<span class="muted">Answer the prompt on the left to reveal Villain's narrowed 13x13 range &amp; combo breakdown.</span>`;
+      $("hrRatioBar").innerHTML = "";
+    } else {
+      $("hrComboMeter").innerHTML = `
+        <span>Total: <strong>${c.total} combos</strong></span>
+        <span style="color:#fda4af;">Value: <strong>${c.value} (${vPct}%)</strong></span>
+        <span style="color:#7dd3fc;">Med: <strong>${c.medium} (${mPct}%)</strong></span>
+        <span style="color:#fcd34d;">Bluff/Draw: <strong>${c.bluff} (${bPct}%)</strong></span>
+      `;
+      $("hrRatioBar").innerHTML = `
+        <div class="hr-bar-val" style="width:${vPct}%"></div>
+        <div class="hr-bar-med" style="width:${mPct}%"></div>
+        <div class="hr-bar-blf" style="width:${bPct}%"></div>
+      `;
+    }
+
+    const cells = [];
+    for (let r = 0; r < 13; r++) {
+      for (let col = 0; col < 13; col++) {
+        const hand = r === col ? D.RANKS[r] + D.RANKS[col] : r < col ? D.RANKS[r] + D.RANKS[col] + "s" : D.RANKS[col] + D.RANKS[r] + "o";
+        const cls = ["m-cell"];
+        if (!revealed) {
+          cls.push("hr-masked");
+        } else if (stage.valueSet.has(hand)) {
+          cls.push("act-threebet");
+        } else if (stage.mediumSet.has(hand)) {
+          cls.push("act-call");
+        } else if (stage.bluffSet.has(hand)) {
+          cls.push("act-fourbet");
+        }
+        cells.push(`<div class="${cls.join(" ")}">${hand}</div>`);
+      }
+    }
+    $("hrMatrixGrid").innerHTML = cells.join("");
+  }
+
+  $("hrNextBtn").addEventListener("click", () => {
+    const lessons = HR.LESSONS;
+    const lesson = lessons.find((l) => l.id === state.hrLessonId) || lessons[0];
+    if (state.hrStageIdx < lesson.stages.length - 1) {
+      state.hrStageIdx++;
+      state.hrAnswered = false;
+      renderHandReading();
+    } else {
+      const idx = lessons.findIndex((l) => l.id === lesson.id);
+      state.hrLessonId = lessons[(idx + 1) % lessons.length].id;
+      state.hrStageIdx = 0;
+      state.hrAnswered = false;
+      renderHandReading();
+    }
+  });
 
   // ==================== SCRIPTED SCENARIOS ====================
   function getFilteredScenarios() {
